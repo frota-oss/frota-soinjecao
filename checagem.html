@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checagem da Frota · Só Injeção</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F2F5F9;--card:#fff;--ink:#14202E;--mut:#5B6B7C;--line:#DCE3EC;--blue:#1F5FBF;--navy:#0C2340;--ok:#1E9E62;--bad:#B42318}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,'Segoe UI',Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header b{font-size:16px}header small{display:block;color:#B8C8DE;font-size:12px}
+header button{background:#ffffff1a;color:#fff;border:0;border-radius:8px;padding:8px 12px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:40px}
+main{max-width:720px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+h2{margin:0 0 4px;font-size:20px;color:var(--navy)}.sub{margin:0 0 14px;color:var(--mut);font-size:14px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:10px}
+input,select,textarea{width:100%;margin-top:5px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:16px Inter,sans-serif;background:#fff;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{width:100%;background:var(--blue);color:#fff;border:0;border-radius:10px;padding:14px;font:700 16px Inter,sans-serif;cursor:pointer;min-height:48px}
+.btn:disabled{background:#9FB0C6;cursor:not-allowed}.btn.g{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.fotos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:6px 0 12px}
+.ft{position:relative;border:2px dashed #B8C6D6;border-radius:12px;min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;font-weight:600;color:var(--mut);background:#fff;padding:8px;cursor:pointer}
+.ft.ok{border:2px solid var(--ok);color:#17653F;background:#F3FBF6}
+.ft img{width:100%;height:86px;object-fit:cover;border-radius:8px}
+.ft input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;padding:0}
+.ft small{font-weight:400;font-size:12px}
+.bar{height:8px;background:#E3E9F1;border-radius:99px;overflow:hidden;margin:4px 0 14px}.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+.msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:14px}.msg.e{background:#FBE4E4;color:#A12020}.msg.s{background:#E3F4EA;color:#17653F}
+.ok-box{text-align:center;padding:24px 8px}.ok-box b{display:block;font-size:20px;color:#17653F;margin:8px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div><b>Só Injeção · Gestão da Frota</b><small id="quem">Checagem a cada 15 dias</small></div><button id="sair" hidden>Sair</button></header>
+
+<main>
+<section id="vLogin" class="card">
+  <h2>Entrar</h2><p class="sub">Use o e-mail e a senha cadastrados pelo gestor da frota.</p>
+  <form id="fLogin"><label>E-mail<input id="email" type="email" autocomplete="username" required></label>
+  <label>Senha<input id="senha" type="password" autocomplete="current-password" required></label>
+  <button class="btn">Entrar</button></form><div id="mLogin"></div>
+</section>
+
+<section id="vNova" hidden>
+  <div class="card" id="formBox">
+    <h2>Checagem de 15 dias</h2><p class="sub">Preencha e tire as 7 fotos. Só dá para enviar com todas as fotos.</p>
+    <form id="fCheck">
+      <label>Veículo<select id="placa" required></select></label>
+      <div class="two"><label>Data<input id="data" type="date" required></label><label>Pneus calibrados?<select id="pneus"><option>Sim</option><option>Não</option></select></label></div>
+      <label>Água do reservatório verificada?<select id="agua"><option>Sim</option><option>Não</option></select></label>
+      <label>Observações<textarea id="obs" rows="2" placeholder="Algum problema? Ex.: pneu careca, barulho no freio"></textarea></label>
+      <div style="font-size:13px;font-weight:600;color:var(--mut)">Fotos obrigatórias <span id="cnt">0/7</span></div>
+      <div class="bar"><i id="pg"></i></div>
+      <div class="fotos" id="fotos"></div>
+      <button class="btn" id="enviar" disabled>Enviar checagem</button>
+    </form><div id="mCheck"></div>
+  </div>
+  <div class="card ok-box" id="okBox" hidden><div style="font-size:40px">✅</div><b>Checagem enviada!</b><p class="sub">O gestor já consegue ver as fotos.</p><button class="btn g" id="outra">Fazer outra checagem</button></div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SB=supabase.createClient('https://jmimihtviddlqcyajjqd.supabase.co','sb_publishable_aY9PTbRQ8MprQGeld8qLZQ_UVmcXaGn');
+const FOTOS=[['odometro','Odômetro','painel com a quilometragem'],['frente','Frente','carro inteiro de frente'],['traseira','Traseira','carro inteiro de trás'],['lat_esq','Lateral esquerda','lado do motorista'],['lat_dir','Lateral direita','lado do passageiro'],['interna','Parte interna','bancos e painel'],['estepe','Estepe com macaco','porta-malas aberto']];
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hoje=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)},dt=s=>s?s.split('-').reverse().join('/'):'';
+let USER=null,PAPEL=null,SEL={};
+const msg=(id,t,ok)=>{$(id).innerHTML=t?`<div class="msg ${ok?'s':'e'}">${esc(t)}</div>`:''};
+
+function show(){$('vNova').hidden=false}
+
+async function entrou(session){
+  USER=session.user;$('vLogin').hidden=true;$('sair').hidden=false;
+  const{data:p}=await SB.from('perfis').select('nome,papel').eq('user_id',USER.id).maybeSingle();
+  PAPEL=p?.papel||'motorista';$('quem').textContent=(p?.nome||USER.email)+' · '+({gestor:'Gestor',leitor:'Visualização',motorista:'Motorista'}[PAPEL]);
+  const{data:vs,error}=await SB.from('veiculos').select('placa,nome,modelo,motorista').eq('ativo',true).order('nome');
+  if(error)msg('mCheck','Não foi possível carregar os veículos: '+error.message);
+  $('placa').innerHTML='<option value="">Selecione…</option>'+(vs||[]).map(v=>`<option value="${esc(v.placa)}">${esc((v.nome||'').trim())} · ${esc(v.placa)}${v.motorista?' · '+esc(v.motorista):''}</option>`).join('');
+  novaForm();show();
+}
+function saiu(){USER=null;$('vLogin').hidden=false;$('sair').hidden=true;$('vNova').hidden=true;$('quem').textContent='Checagem a cada 15 dias'}
+
+$('fLogin').onsubmit=async e=>{e.preventDefault();msg('mLogin','');const b=e.target.querySelector('button');b.disabled=true;b.textContent='Entrando…';
+  const{data,error}=await SB.auth.signInWithPassword({email:$('email').value.trim(),password:$('senha').value});
+  b.disabled=false;b.textContent='Entrar';if(error)return msg('mLogin',error.message=='Invalid login credentials'?'E-mail ou senha incorretos.':error.message);$('senha').value='';entrou(data.session)};
+$('sair').onclick=async()=>{await SB.auth.signOut();saiu()};
+
+function novaForm(){SEL={};$('data').value=hoje();$('obs').value='';$('pneus').value='Sim';$('agua').value='Sim';$('placa').value='';msg('mCheck','');
+  $('fotos').innerHTML=FOTOS.map(([k,l,d])=>`<div class="ft" id="ft_${k}"><span style="font-size:26px">📷</span>${l}<small>${d}</small><input type="file" accept="image/*" capture="environment" data-k="${k}" aria-label="Foto: ${l}"></div>`).join('');
+  $('fotos').querySelectorAll('input').forEach(i=>i.onchange=()=>foto(i));conta();$('formBox').hidden=false;$('okBox').hidden=true}
+function conta(){const n=Object.keys(SEL).length;$('cnt').textContent=n+'/7';$('pg').style.width=n/7*100+'%';$('enviar').disabled=n<7}
+async function foto(i){const f=i.files[0];if(!f)return;const k=i.dataset.k,box=$('ft_'+k);box.querySelector('small').textContent='Preparando…';
+  try{SEL[k]=await reduz(f);const u=URL.createObjectURL(SEL[k]);box.classList.add('ok');box.innerHTML=`<img src="${u}" alt="">✓ ${esc(FOTOS.find(x=>x[0]==k)[1])}<small>toque para trocar</small><input type="file" accept="image/*" capture="environment" data-k="${k}">`;box.querySelector('input').onchange=e=>foto(e.target)}
+  catch(e){box.querySelector('small').textContent='Não consegui ler a foto. Tente de novo.'}conta()}
+function reduz(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const M=1400,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.72)};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
+
+$('fCheck').onsubmit=async e=>{e.preventDefault();if(!$('placa').value)return msg('mCheck','Escolha o veículo.');if(Object.keys(SEL).length<7)return msg('mCheck','Faltam fotos.');
+  const b=$('enviar');b.disabled=true;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),fotos={};let n=0;
+  try{for(const[k]of FOTOS){b.textContent=`Enviando foto ${++n} de 7…`;const path=`checagens/${USER.id}/${id}/${k}.jpg`;const{error}=await SB.storage.from('frota').upload(path,SEL[k],{contentType:'image/jpeg',upsert:true});if(error)throw error;fotos[k]=path}
+    b.textContent='Salvando…';const{error}=await SB.from('checagens').insert({id,data:$('data').value,placa:$('placa').value,pneus:$('pneus').value,agua:$('agua').value,obs:$('obs').value.trim()||null,obs_status:$('obs').value.trim()?'Pendente':null,fotos});if(error)throw error;
+    $('formBox').hidden=true;$('okBox').hidden=false;window.scrollTo(0,0)}
+  catch(er){msg('mCheck','Não foi possível enviar: '+(er.message||er)+'. Verifique a internet e tente de novo.')}finally{b.textContent='Enviar checagem';conta()}};
+$('outra').onclick=novaForm;
+
+SB.auth.getSession().then(({data})=>{if(data.session)entrou(data.session)});
+}
+</script>
+</body>
+</html>
