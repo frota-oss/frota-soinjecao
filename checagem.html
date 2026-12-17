@@ -69,18 +69,20 @@ const FOTOS=[['odometro','Odômetro','painel com a quilometragem'],['frente','Fr
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hoje=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)},dt=s=>s?s.split('-').reverse().join('/'):'';
 let USER=null,PAPEL=null,SEL={};
+const DEMO=new URLSearchParams(location.search).has('demo');
+if(DEMO){const d=document.createElement('div');d.style.cssText='background:#FCEFD4;color:#8A5300;padding:10px 14px;font:600 13px Inter,sans-serif;text-align:center';d.textContent='Demonstração: é assim que o motorista vê. Nada é enviado nem salvo.';document.querySelector('header').after(d)}
 const msg=(id,t,ok)=>{$(id).innerHTML=t?`<div class="msg ${ok?'s':'e'}">${esc(t)}</div>`:''};
 
 function show(){$('vNova').hidden=false}
 
 async function entrou(session){
-  USER=session.user;$('vLogin').hidden=true;$('sair').hidden=false;
+  USER=session.user;$('vLogin').hidden=true;$('sair').hidden=DEMO;
   const{data:p}=await SB.from('perfis').select('nome,papel').eq('user_id',USER.id).maybeSingle();
   PAPEL=p?.papel||'motorista';$('quem').textContent=(p?.nome||USER.email)+' · '+({gestor:'Gestor',leitor:'Visualização',motorista:'Motorista'}[PAPEL]);
   const{data:vs,error}=await SB.from('veiculos').select('placa,nome,modelo,motorista').eq('ativo',true).order('nome');
   if(error)msg('mCheck','Não foi possível carregar os veículos: '+error.message);
   $('placa').innerHTML='<option value="">Selecione…</option>'+(vs||[]).map(v=>`<option value="${esc(v.placa)}">${esc((v.nome||'').trim())} · ${esc(v.placa)}${v.motorista?' · '+esc(v.motorista):''}</option>`).join('');
-  novaForm();show();
+  if(DEMO)$('quem').textContent='Motorista · demonstração';novaForm();show();
 }
 function saiu(){USER=null;$('vLogin').hidden=false;$('sair').hidden=true;$('vNova').hidden=true;$('quem').textContent='Checagem a cada 15 dias'}
 
@@ -99,7 +101,7 @@ async function foto(i){const f=i.files[0];if(!f)return;const k=i.dataset.k,box=$
 function reduz(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const M=1400,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.72)};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
 
 $('fCheck').onsubmit=async e=>{e.preventDefault();if(!$('placa').value)return msg('mCheck','Escolha o veículo.');if(Object.keys(SEL).length<7)return msg('mCheck','Faltam fotos.');
-  const b=$('enviar');b.disabled=true;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),fotos={};let n=0;
+  if(DEMO){$('formBox').hidden=true;$('okBox').hidden=false;window.scrollTo(0,0);return}const b=$('enviar');b.disabled=true;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),fotos={};let n=0;
   try{for(const[k]of FOTOS){b.textContent=`Enviando foto ${++n} de 7…`;const path=`checagens/${USER.id}/${id}/${k}.jpg`;const{error}=await SB.storage.from('frota').upload(path,SEL[k],{contentType:'image/jpeg',upsert:true});if(error)throw error;fotos[k]=path}
     b.textContent='Salvando…';const{error}=await SB.from('checagens').insert({id,data:$('data').value,placa:$('placa').value,pneus:$('pneus').value,agua:$('agua').value,obs:$('obs').value.trim()||null,obs_status:$('obs').value.trim()?'Pendente':null,fotos});if(error)throw error;
     $('formBox').hidden=true;$('okBox').hidden=false;window.scrollTo(0,0)}
