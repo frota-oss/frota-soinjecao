@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dashboard de Manutenção da Frota</title>
+<style id="ldcss">
+body{margin:0;background:#F2F5F9;color:#14202E;font:15px/1.45 Inter,'Segoe UI',Arial,sans-serif}
+#ld header{background:#0C2340;color:#fff;padding:14px 18px;font-weight:600}
+#ld header small{display:block;color:#B8C8DE;font-weight:400;font-size:12px}
+.lc{max-width:420px;margin:40px auto;background:#fff;border:1px solid #DCE3EC;border-radius:12px;padding:22px}
+.lc h2{margin:0 0 4px;color:#0C2340;font-size:20px}.lc p{margin:0 0 16px;color:#5B6B7C;font-size:14px}
+.lc label{display:block;font-size:13px;font-weight:600;color:#5B6B7C;margin-bottom:12px}
+.lc input{width:100%;box-sizing:border-box;margin-top:5px;padding:11px 12px;border:1px solid #DCE3EC;border-radius:8px;font:16px inherit}
+.lc button{width:100%;background:#1F5FBF;color:#fff;border:0;border-radius:10px;padding:13px;font:700 16px inherit;cursor:pointer}
+.lc button:disabled{background:#9FB0C6}
+.er{background:#FBE4E4;color:#A12020;padding:10px 12px;border-radius:8px;margin-top:12px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="ld"><header>Só Injeção Peças Automotivas<small>Gestão da Frota</small></header>
+<div class="lc" id="lc"><h2>Carregando…</h2></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(()=>{
+const SB=supabase.createClient('https://jmimihtviddlqcyajjqd.supabase.co','sb_publishable_aY9PTbRQ8MprQGeld8qLZQ_UVmcXaGn');
+const BASE=location.href.split('#')[0].split('?')[0].replace(/[^/]*$/,'');
+if(location.hash=='#motorista'){location.replace(BASE+'checagem.html');return}
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- mapa painel <-> tabelas do Supabase
+const T={
+ veiculos:{t:'veiculos',x:1,c:['id','nome','modelo','placa','renavam','finalidade','km','intervalo','alerta','motorista','loja','ipva','lic','seguro','ativo']},
+ motoristas:{t:'motoristas',x:1,c:['id','nome','telefone','cnh',['cnhVenc','cnh_venc']]},
+ oficinas:{t:'oficinas',x:1,c:['id','nome','telefone','bairro','setor','endereco','maps','outros','obs']},
+ manut:{t:'manutencoes',x:1,c:['id','data','placa','tipo','cat',['desc','descricao'],'km','valor','status','oficina','rec',['recGerado','rec_gerado'],'anexos']},
+ checks:{t:'checagens',x:1,c:['id','data','placa','pneus','agua','obs',['obsStatus','obs_status'],['obsData','obs_data'],'fotos','enviado_por']},
+ trocas:{t:'trocas_motorista',x:0,c:['id','data','placa','anterior','novo','obs']},
+ multas:{t:'multas',x:1,c:['id','data','placa','motorista','infracao','local','valor',['venc','vencimento'],'status','anexo',['anexoTipo','anexo_tipo']]}};
+const NUM=new Set(['km','intervalo','alerta','valor','rec','pontos']),SKIP=new Set(['criado_em','atualizado_em','_db','_uid']);
+const pares=k=>T[k].c.map(c=>Array.isArray(c)?c:[c,c]);
+function doBanco(k,r){const o={};for(const[a,d]of pares(k))o[a]=r[d];const ex=r.extra||{};for(const key in ex)if(!(key in o))o[key]=ex[key];
+ for(const key in o)if(o[key]==null&&!NUM.has(key))o[key]='';return o}
+function proBanco(k,o){const r={},conh=new Set(SKIP);for(const[a,d]of pares(k)){let v=o[a];if(v==='')v=null;if(v!==undefined)r[d]=v;conh.add(a)}
+ if(T[k].x){const ex={};for(const key in o)if(!conh.has(key)&&o[key]!==undefined)ex[key]=o[key];r.extra=ex}
+ if(k=='veiculos'&&r.ativo==null)r.ativo=true;if(k=='checks'&&!r.enviado_por)delete r.enviado_por;if(k=='manut'&&r.anexos==null)r.anexos=[];if(k=='checks'&&r.fotos==null)r.fotos={};return r}
+async function carrega(){const D={};for(const k in T){const{data,error}=await SB.from(T[k].t).select('*');if(error)throw error;D[k]=data.map(r=>doBanco(k,r))}
+ const{data:cf}=await SB.from('config').select('*');(cf||[]).forEach(r=>{if(r.valor!=null)D[r.chave]=r.valor});return D}
+const foto=D=>{const s={};for(const k in T)s[k]=new Map((D[k]||[]).map(o=>[o.id,JSON.stringify(o)]));s.logo=D.logo||'';s.lemMsg=D.lemMsg||'';return s};
+let ULT=null,ME=null;
+
+// ---------- salvar: o painel entrega a página inteira; aqui só as mudanças vão para o banco
+const MK='<script id="seed" type="application/json">';
+async function publish(html){const a=html.indexOf(MK),b=html.indexOf('</'+'script>',a),N=JSON.parse(html.slice(a+MK.length,b)),S=foto(N);
+ for(const k in T){for(const[id,j]of S[k])if(ULT[k].get(id)!==j){const{error}=await SB.from(T[k].t).upsert(proBanco(k,JSON.parse(j)));if(error)throw{msg:error.message}}
+  const del=[...ULT[k].keys()].filter(id=>!S[k].has(id));if(del.length){const{error}=await SB.from(T[k].t).delete().in('id',del);if(error)throw{msg:error.message}}}
+ for(const c of['logo','lemMsg'])if(S[c]!==ULT[c]){const{error}=await SB.from('config').upsert({chave:c,valor:S[c]||null});if(error)throw{msg:error.message}}
+ ULT=S;setTimeout(()=>{try{sessionStorage.removeItem('reopen')}catch(e){}},0);return{}}
+
+// ---------- arquivos (fotos e anexos) no armazenamento do Supabase
+const assinadas=new Map();
+const urlDe=p=>{if(!assinadas.has(p))assinadas.set(p,SB.storage.from('frota').createSignedUrl(p,3600).then(r=>r.data?.signedUrl||''));return assinadas.get(p)};
+const caminho=s=>decodeURIComponent(s.slice(s.indexOf('/_blob/')+7));
+const fetch0=window.fetch.bind(window);
+window.fetch=async(u,o)=>{const s=typeof u=='string'?u:(u&&u.url)||'';if(s.startsWith('/_blob/')||s.startsWith(location.origin+'/_blob/')){const{data,error}=await SB.storage.from('frota').download(caminho(s));return error?new Response(null,{status:404}):new Response(data,{status:200,headers:{'Content-Type':data.type||'application/octet-stream'}})}return fetch0(u,o)};
+const arruma=im=>{const s=im.getAttribute('src');if(s&&s.startsWith('/_blob/')&&im.dataset.sb!==s){im.dataset.sb=s;urlDe(caminho(s)).then(u=>{if(u&&im.getAttribute('src')===s)im.src=u})}};
+new MutationObserver(ms=>{for(const m of ms){if(m.type=='attributes'){if(m.target.tagName=='IMG')arruma(m.target)}else m.addedNodes.forEach(n=>{if(n.nodeType!=1)return;if(n.tagName=='IMG')arruma(n);n.querySelectorAll&&n.querySelectorAll('img[src^="/_blob/"]').forEach(arruma)})}}).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
+const novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+window.claude={use:async n=>n=='artifact'?{publish}
+ :n=='user'?{me:async()=>({name:ME.nome}),id:async()=>ME.uid,canEdit:async()=>ME.papel=='gestor'}
+ :n=='assets'?{upload:async(b,o)=>{const tp=(o&&o.type)||b.type||'image/jpeg',p='anexos/'+ME.uid+'/'+novoId()+(tp=='application/pdf'?'.pdf':'.jpg');const{error}=await SB.storage.from('frota').upload(p,b,{contentType:tp});if(error)throw{msg:'Não foi possível enviar o arquivo: '+error.message};return{id:p}}}
+ :null};
+
+// ---------- login
+function telaLogin(msg){$('lc').innerHTML=`<h2>Entrar</h2><p>Acesso do gestor da frota.</p><form id="fl"><label>E-mail<input id="em" type="email" autocomplete="username" required></label><label>Senha<input id="se" type="password" autocomplete="current-password" required></label><button>Entrar</button></form>${msg?'<div class="er">'+esc(msg)+'</div>':''}`;
+ $('fl').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;b.textContent='Entrando…';
+  const{data,error}=await SB.auth.signInWithPassword({email:$('em').value.trim(),password:$('se').value});
+  if(error)return telaLogin(error.message=='Invalid login credentials'?'E-mail ou senha incorretos.':error.message);inicia(data.session)}}
+
+async function inicia(sess){
+ try{$('lc').innerHTML='<h2>Carregando o painel…</h2><p>Buscando os dados da frota.</p>';
+  const{data:p}=await SB.from('perfis').select('nome,papel').eq('user_id',sess.user.id).maybeSingle();
+  ME={uid:sess.user.id,nome:(p&&p.nome)||sess.user.email,papel:(p&&p.papel)||'motorista'};
+  if(ME.papel=='motorista'){location.replace(BASE+'checagem.html');return}
+  const D=await carrega();ULT=foto(D);
+  const r=await fetch0('painel-original.html',{cache:'no-store'});if(!r.ok)throw{msg:'Arquivo do painel não encontrado (painel-original.html).'};const H=await r.text();
+  const t0=H.indexOf('<template id="shell">'),t1=H.indexOf('</template>',t0),s0=H.indexOf('<script id="seed"'),s1=H.indexOf('</'+'script>',s0),a0=H.indexOf('<script>',s1),a1=H.lastIndexOf('</'+'script>');
+  let SH=H.slice(t0+21,t1),APP=H.slice(a0+8,a1);
+  SH=SH.replace('<button id="vd">Links de acesso</button>','<button id="vd">Links de acesso</button><button id="sairsb">Sair da conta</button>');
+  APP=APP.split('https://claude.ai/artifact/XbJsjfPBmxo6QwVuEBXaqD#motorista').join(BASE+'checagem.html').split('https://claude.ai/artifact/XbJsjfPBmxo6QwVuEBXaqD').join(BASE)
+   .replace('Dê ao motorista o nível Colaborador no menu Compartilhar.','O motorista entra com o login dele (criado no Supabase, em Authentication › Users).');
+  $('ld').remove();$('ldcss').remove();
+  const tp=document.createElement('template');tp.id='shell';tp.innerHTML=SH;document.body.appendChild(tp);
+  const sd=document.createElement('script');sd.id='seed';sd.type='application/json';sd.textContent=JSON.stringify(D).replace(/</g,'\\u003c');document.body.appendChild(sd);
+  await new Promise(ok=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';s.onload=s.onerror=ok;document.head.appendChild(s)});
+  const sc=document.createElement('script');sc.textContent=APP;document.body.appendChild(sc);
+  const sb=$('sairsb');if(sb)sb.onclick=async()=>{await SB.auth.signOut();location.reload()};
+  SB.channel('checagens-novas').on('postgres_changes',{event:'INSERT',schema:'public',table:'checagens'},()=>{const t=document.getElementById('toast');if(t){t.style.background='#1E9E62';t.textContent='Chegou uma checagem nova. Aperte F5 para ver.';t.style.display='block';setTimeout(()=>{t.style.display='none';t.style.background=''},8000)}}).subscribe();
+ }catch(e){if(!$('lc')){alert('Erro: '+(e.msg||e.message||e));return}telaLogin('Não foi possível abrir o painel: '+(e.msg||e.message||e))}}
+
+SB.auth.getSession().then(({data})=>data.session?inicia(data.session):telaLogin());
+})();
+</script>
+</body>
+</html>
