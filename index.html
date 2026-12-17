@@ -73,6 +73,16 @@ window.claude={use:async n=>n=='artifact'?{publish}
  :n=='assets'?{upload:async(b,o)=>{const tp=(o&&o.type)||b.type||'image/jpeg',p='anexos/'+ME.uid+'/'+novoId()+(tp=='application/pdf'?'.pdf':'.jpg');const{error}=await SB.storage.from('frota').upload(p,b,{contentType:tp});if(error)throw{msg:'Não foi possível enviar o arquivo: '+error.message};return{id:p}}}
  :null};
 
+// ---------- link do motorista
+function showLinkMot(){OPEN='lkm';const g=i=>document.getElementById(i),L=BASE+'checagem.html',ms=[...D.motoristas].sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
+ const msg=m=>'Olá, '+String(m.nome||'').trim().split(' ')[0]+'! Este é o link da checagem da frota (a cada 15 dias):\n'+L+'\n\nSeu login: '+(m.email||'(e-mail)')+'\nA senha eu te passo separado.\n\nEntre, escolha o veículo, tire as 7 fotos e toque em Enviar checagem.';
+ g('dc').innerHTML='<h2 style="margin:0;color:var(--blue)">Link do motorista</h2><p class="empty" style="text-align:left;padding:6px 0">Um link só para todos os motoristas. Cada um entra com o e-mail de login criado para ele no Supabase (Authentication › Users). Preencha o e-mail de cada motorista, salve e envie pelo WhatsApp. Por segurança, a senha não vai na mensagem: passe para ele separado.</p><div style="display:flex;gap:8px;margin:10px 0"><input readonly id="lkmu" value="'+esc(L)+'"><button class="btn" id="lkmc" style="white-space:nowrap">Copiar link</button></div><div class="sc">'+table(['Motorista','Telefone','E-mail de login','WhatsApp',''],ms.map(m=>{const f=foneWa(m.telefone);return '<tr><td class="l"><b>'+esc(m.nome)+'</b></td><td>'+esc(m.telefone||'')+'</td><td><span style="display:inline-flex;gap:4px;align-items:center"><input data-em="'+esc(m.id)+'" type="email" value="'+esc(m.email||'')+'" placeholder="ex.: lucas@frota.soinjecao.com" style="width:230px"><button class="btn s g" data-se="'+esc(m.id)+'">Salvar</button></span></td><td>'+(f?'<a class="btn s" style="text-decoration:none;background:#1E9E62;display:inline-block" target="_blank" rel="noopener" href="https://wa.me/'+f+'?text='+encodeURIComponent(msg(m))+'">Enviar no WhatsApp</a>':'<span class="p gr">sem telefone</span>')+'</td><td><button class="x" data-cp="'+esc(m.id)+'">Copiar mensagem</button></td></tr>'}),'Nenhum motorista cadastrado.')+'</div>';
+ const dc=g('dc'),cp=(t,b)=>{try{navigator.clipboard.writeText(t).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent=b.dataset.t,2000)},()=>toast('Não foi possível copiar.'))}catch(e){toast('Não foi possível copiar.')}};
+ g('lkmc').dataset.t='Copiar link';g('lkmc').onclick=e=>cp(L,e.target);
+ dc.querySelectorAll('[data-cp]').forEach(b=>{b.dataset.t='Copiar mensagem';b.onclick=()=>cp(msg(D.motoristas.find(x=>x.id==b.dataset.cp)),b)});
+ dc.querySelectorAll('[data-se]').forEach(b=>b.onclick=()=>{const v=dc.querySelector('[data-em="'+b.dataset.se+'"]').value.trim().toLowerCase();if(v&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))return toast('E-mail inválido.');const m=D.motoristas.find(x=>x.id==b.dataset.se);save('motoristas',{...m,email:v}).then(()=>{if(OPEN=='lkm')showLinkMot()})});
+ const d=g('dlg');d.style.width='min(1000px,96vw)';if(!d.open)d.showModal()}
+
 // ---------- login
 function telaLogin(msg){$('lc').innerHTML=`<h2>Entrar</h2><p>Acesso do gestor da frota.</p><form id="fl"><label>E-mail<input id="em" type="email" autocomplete="username" required></label><label>Senha<input id="se" type="password" autocomplete="current-password" required></label><button>Entrar</button></form>${msg?'<div class="er">'+esc(msg)+'</div>':''}`;
  $('fl').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;b.textContent='Entrando…';
@@ -88,7 +98,7 @@ async function inicia(sess){
   let r=await fetch0('painel-original.html',{cache:'no-store'});if(!r.ok)r=await fetch0('painel-original.html.html',{cache:'no-store'});if(!r.ok)throw{msg:'Arquivo do painel não encontrado (painel-original.html).'};const H=await r.text();
   const t0=H.indexOf('<template id="shell">'),t1=H.indexOf('</template>',t0),s0=H.indexOf('<script id="seed"'),s1=H.indexOf('</'+'script>',s0),a0=H.indexOf('<script>',s1),a1=H.lastIndexOf('</'+'script>');
   let SH=H.slice(t0+21,t1),APP=H.slice(a0+8,a1);
-  SH=SH.replace('<button id="vd">Links de acesso</button>','<button id="vd">Links de acesso</button><button id="sairsb">Sair da conta</button>');
+  SH=SH.replace('<button id="lem">Lembrete semanal (WhatsApp)</button>','<button id="lem">Lembrete semanal (WhatsApp)</button><button id="lkm">Link do motorista (enviar)</button>').replace('<button id="vd">Links de acesso</button>','<button id="vd">Links de acesso</button><button id="sairsb">Sair da conta</button>');
   APP=APP.split('https://claude.ai/artifact/XbJsjfPBmxo6QwVuEBXaqD#motorista').join(BASE+'checagem.html').split('https://claude.ai/artifact/XbJsjfPBmxo6QwVuEBXaqD').join(BASE)
    .replace('Dê ao motorista o nível Colaborador no menu Compartilhar.','O motorista entra com o login dele (criado no Supabase, em Authentication › Users).');
   $('ld').remove();$('ldcss').remove();
@@ -96,7 +106,7 @@ async function inicia(sess){
   const sd=document.createElement('script');sd.id='seed';sd.type='application/json';sd.textContent=JSON.stringify(D).replace(/</g,'\\u003c');document.body.appendChild(sd);
   await new Promise(ok=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';s.onload=s.onerror=ok;document.head.appendChild(s)});
   const sc=document.createElement('script');sc.textContent=APP;document.body.appendChild(sc);
-  const sb=$('sairsb');if(sb)sb.onclick=async()=>{await SB.auth.signOut();location.reload()};
+  const lk=$('lkm');if(lk)lk.onclick=e=>{e.stopPropagation();document.querySelectorAll('nav .dm.on').forEach(x=>x.classList.remove('on'));showLinkMot()};const sb=$('sairsb');if(sb)sb.onclick=async()=>{await SB.auth.signOut();location.reload()};
   SB.channel('checagens-novas').on('postgres_changes',{event:'INSERT',schema:'public',table:'checagens'},()=>{const t=document.getElementById('toast');if(t){t.style.background='#1E9E62';t.textContent='Chegou uma checagem nova. Aperte F5 para ver.';t.style.display='block';setTimeout(()=>{t.style.display='none';t.style.background=''},8000)}}).subscribe();
  }catch(e){if(!$('lc')){alert('Erro: '+(e.msg||e.message||e));return}telaLogin('Não foi possível abrir o painel: '+(e.msg||e.message||e))}}
 
