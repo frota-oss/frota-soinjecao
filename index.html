@@ -85,7 +85,7 @@ async function inicia(sess){
   ME={uid:sess.user.id,nome:(p&&p.nome)||sess.user.email,papel:(p&&p.papel)||'motorista'};
   if(ME.papel=='motorista'){location.replace(BASE+'checagem.html');return}
   const D=await carrega();ULT=foto(D);
-  const r=await fetch0('painel-original.html',{cache:'no-store'});if(!r.ok)throw{msg:'Arquivo do painel não encontrado (painel-original.html).'};const H=await r.text();
+  let r=await fetch0('painel-original.html',{cache:'no-store'});if(!r.ok)r=await fetch0('painel-original.html.html',{cache:'no-store'});if(!r.ok)throw{msg:'Arquivo do painel não encontrado (painel-original.html).'};const H=await r.text();
   const t0=H.indexOf('<template id="shell">'),t1=H.indexOf('</template>',t0),s0=H.indexOf('<script id="seed"'),s1=H.indexOf('</'+'script>',s0),a0=H.indexOf('<script>',s1),a1=H.lastIndexOf('</'+'script>');
   let SH=H.slice(t0+21,t1),APP=H.slice(a0+8,a1);
   SH=SH.replace('<button id="vd">Links de acesso</button>','<button id="vd">Links de acesso</button><button id="sairsb">Sair da conta</button>');
