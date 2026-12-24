@@ -3,8 +3,6 @@
 if(top!==self)return;
 const eu=document.currentScript,l=document.createElement('link');l.rel='manifest';l.href=eu.dataset.app;document.head.appendChild(l);
 const minha=Date.parse(document.lastModified),CH='versao-tentada';let indo=false,ultima=0;
-// assistente IA: só no painel do gestor, nunca na página do motorista
-if(eu.dataset.app=='app.webmanifest'){const s=document.createElement('script');s.src='ia.js?v='+minha;document.head.appendChild(s)}
 const guarda=(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}},le=k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}};
 // não interrompe quem está digitando, salvando, com formulário aberto ou com fotos tiradas
 const ocupado=()=>!!document.querySelector('dialog[open],#lp.on,.ft.ok,#lb')||/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||'');
