@@ -1,0 +1,1 @@
+{"id":"./checagem","name":"Checagem da Frota · Só Injeção","short_name":"Checagem","lang":"pt-BR","start_url":"./checagem.html","scope":"./checagem.html","display":"standalone","background_color":"#F4F6F9","theme_color":"#0B5CC4","launch_handler":{"client_mode":"focus-existing"},"icons":[{"src":"icone.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
